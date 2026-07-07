@@ -1,0 +1,55 @@
+# =============================================================================
+# CONTAINERIZATION BLOCKER 25: .dockerignore
+# Prevents dev/test artifacts from leaking into the production image.
+# Smaller build context = faster builds and smaller images.
+# =============================================================================
+
+# Build outputs
+**/bin/
+**/obj/
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# IDE & OS artifacts
+.vs/
+.vscode/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+
+# Logs (don't copy local logs into image)
+logs/
+*.log
+
+# Docker files themselves (not needed inside the container)
+Dockerfile
+docker-compose*.yml
+.dockerignore
+
+# Secrets & sensitive files
+*.pfx
+*.p12
+*.key
+.env
+.env.*
+secrets/
+
+# Test projects
+**/*Tests*/
+**/*Test*/
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+azure-pipelines.yml
+
+# Documentation
+README.md
+docs/
+
+# NuGet
+*.nupkg

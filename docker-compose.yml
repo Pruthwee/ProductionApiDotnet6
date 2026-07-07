@@ -1,0 +1,80 @@
+version: '3.9'
+
+# =============================================================================
+# CONTAINERIZATION BLOCKER 15: Docker Compose for local development
+# Mirrors production topology: app + dependencies in isolated network
+# =============================================================================
+
+services:
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      # Pass build-time args for OCI labels
+      args:
+        BUILD_DATE: ${BUILD_DATE:-}
+        VCS_REF: ${VCS_REF:-}
+        VERSION: ${VERSION:-1.0.0}
+    image: production-api:${VERSION:-latest}
+    container_name: production-api
+
+    # BLOCKER 16: Environment variable injection at runtime (no secrets in image)
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80
+      # Override JWT secret from environment (use Docker secrets or Vault in prod)
+      - JwtSettings__Secret=${JWT_SECRET:-DEV_ONLY_CHANGE_IN_PRODUCTION_AT_LEAST_32_CHARS}
+      - JwtSettings__Issuer=ProductionApi
+      - JwtSettings__Audience=ProductionApi-Clients
+
+    ports:
+      - "5000:80"
+
+    # BLOCKER 17: Resource limits — prevent container from starving host
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+
+    # BLOCKER 18: Health check at compose level (additional to Dockerfile HEALTHCHECK)
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:80/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+    # BLOCKER 19: Named volume for persistent logs (survives container restarts)
+    volumes:
+      - api-logs:/app/logs
+
+    # BLOCKER 20: Isolated network (no direct access to host network)
+    networks:
+      - api-net
+
+    # BLOCKER 21: Restart policy for resilience
+    restart: unless-stopped
+
+    # BLOCKER 22: Read-only root filesystem (security hardening)
+    # Commented out because we need to write logs; use tmpfs for /tmp
+    # read_only: true
+    # tmpfs:
+    #   - /tmp
+
+# BLOCKER 23: Named volumes (data survives container replacement)
+volumes:
+  api-logs:
+    driver: local
+
+# BLOCKER 24: Isolated bridge network
+networks:
+  api-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
